@@ -157,7 +157,9 @@ def fetch_studio_content(dest: pathlib.Path, classic_oof_path: pathlib.Path) -> 
             target_root = partial / sub
             with zipfile.ZipFile(io.BytesIO(data)) as zf:
                 for info in zf.infolist():
-                    if info.is_dir():
+                    # Roblox zips mark folders with a trailing backslash, which
+                    # ZipInfo.is_dir() ("/" only) misses.
+                    if info.is_dir() or info.filename.endswith("\\"):
                         continue
                     _safe_extract_file(target_root, info.filename, zf.read(info))
 
