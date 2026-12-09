@@ -458,6 +458,9 @@ pub struct Editor {
     pending_model_imports: usize,
     #[cfg(target_arch = "wasm32")]
     pending_web_drop_target: Option<crate::toolbox::insert::Target>,
+    /// `?viewer=<url>`: the bare embedded game view (src/viewer.rs).
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) viewer: Option<crate::viewer::Viewer>,
 }
 
 struct PendingModelImport {
@@ -773,7 +776,13 @@ impl RustudioApp {
             device: None,
             start_play_multi: None,
         };
-        Self::new(cc, None, harness, demo)
+        let viewer = crate::viewer::requested();
+        let mut app = Self::new(cc, None, harness, demo && !viewer);
+        if viewer {
+            app.ed.start.visible = false;
+            app.ed.viewer = crate::viewer::Viewer::start(cc.egui_ctx.clone());
+        }
+        app
     }
 
     /// The app on an egui context and (optional) wgpu device of its own:
@@ -918,6 +927,8 @@ impl RustudioApp {
             pending_model_imports: 0,
             #[cfg(target_arch = "wasm32")]
             pending_web_drop_target: None,
+            #[cfg(target_arch = "wasm32")]
+            viewer: None,
         });
         ed.init_native_plugin_suite();
         ed.info(format!(
@@ -5317,6 +5328,13 @@ impl RustudioApp {
         }
         #[cfg(target_arch = "wasm32")]
         self.sync_web_unsaved_guard();
+        // Viewer mode (src/viewer.rs): the game view alone, Play started on its own.
+        #[cfg(target_arch = "wasm32")]
+        if self.ed.viewer.is_some() {
+            self.ed.viewer_tick(&ctx);
+            self.fullscreen_frame(ui, &ctx, frame_start, dt);
+            return;
+        }
         // The immersive view leaves the complete dock tree and panel registry
         // untouched. The common Play/plugin/project ticks above still run.
         self.ed.fullscreen_dispatch(&ctx);
